@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>चंदा हिसाब | आदर्श कला परिषद</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#fff8e8;color:#382719}
+header{background:#7d2b17;color:#ffe7a0;padding:14px;text-align:center;font-weight:700}
+main{max-width:600px;margin:auto;padding:12px}
+.box{background:#fff;border:1px solid #f0dfbd;border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{width:100%;box-sizing:border-box;padding:11px;margin:5px 0;font-size:16px;border-radius:8px;border:1px solid #d8c08c}
+button{background:#f6c338;font-weight:700;border:0}
+.sum{display:flex;gap:8px;text-align:center}.sum div{flex:1}.sum b{display:block;font-size:18px}
+.row{border-bottom:1px solid #f0dfbd;padding:9px 0}.row button{width:auto;padding:7px 12px;margin:4px 6px 0 0;font-size:13px}
+.off{opacity:.5;text-decoration:line-through}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>आदर्श कला परिषद — चंदा हिसाब</header>
+<main>
+<form id="login" class="box">
+<input id="email" type="email" placeholder="Email" required autocomplete="username">
+<input id="pass" type="password" placeholder="Password" required autocomplete="current-password">
+<button>Login</button>
+</form>
+<div id="app" hidden>
+<div class="box sum"><div>कुल चंदा<b id="tc">…</b></div><div>कुल खर्च<b id="tk">…</b></div><div>बचा<b id="tb">…</b></div></div>
+<form id="don" class="box"><h3>नया चंदा</h3>
+<input name="donor_name" placeholder="नाम" required>
+<input name="phone" type="tel" placeholder="Mobile (optional)">
+<input name="amount" type="number" min="1" step="0.01" placeholder="रकम ₹" required>
+<select name="method"><option>Cash</option><option>UPI</option></select>
+<button>Save करें</button></form>
+<form id="exp" class="box"><h3>नया खर्च</h3>
+<input name="item" placeholder="किस चीज़ पर (जैसे पंडाल)" required>
+<input name="amount" type="number" min="1" step="0.01" placeholder="रकम ₹" required>
+<button>Save करें</button></form>
+<div class="box"><h3>चंदा सूची</h3><input id="q" placeholder="नाम से खोजें"><div id="dl"></div></div>
+<div class="box"><h3>खर्च सूची</h3><div id="el"></div></div>
+<button id="backup">Backup download (Excel)</button>
+<button id="out">Logout</button>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://vniredesyrezmslunpxh.supabase.co','sb_publishable_12s2yLpobrkaIyJzMg4_TA_BkdXVB4N');
+const $ = id => document.getElementById(id);
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+let dons = [], exps = [];
+
+async function all(table, key) {
+  let rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from(table).select('*').order(key, { ascending: false }).range(from, from + 999);
+    if (error) throw error;
+    rows = rows.concat(data);
+    if (data.length < 1000) return rows;
+  }
+}
+async function load() {
+  try {
+    dons = await all('donations', 'receipt_no');
+    exps = await all('expenses', 'id');
+    const { data, error } = await db.rpc('get_summary');
+    if (error) throw error;
+    const s = data[0];
+    $('tc').textContent = rs(s.total_chanda);
+    $('tk').textContent = rs(s.total_kharch);
+    $('tb').textContent = rs(s.total_chanda - s.total_kharch);
+    draw();
+  } catch (e) { alert('Data load नहीं हुआ: ' + e.message); }
+}
+function row(list, text, off, buttons) {
+  const d = document.createElement('div');
+  d.className = 'row';
+  const t = document.createElement('div');
+  t.textContent = text;
+  if (off) t.className = 'off';
+  d.append(t);
+  if (!off) for (const [label, fn] of buttons) {
+    const b = document.createElement('button');
+    b.textContent = label; b.onclick = fn; d.append(b);
+  }
+  list.append(d);
+}
+async function cancel(table, key, id) {
+  if (!confirm('यह entry cancel करें?')) return;
+  const { error } = await db.from(table).update({ cancelled: true }).eq(key, id);
+  if (error) alert(error.message); else load();
+}
+function receipt(r) {
+  let p = (r.phone || '').replace(/\D/g, '');
+  if (p.length === 11 && p.startsWith('0')) p = p.slice(1);
+  if (p.length === 10) p = '91' + p;
+  const msg = `आदर्श कला परिषद\nरसीद नं: ${r.receipt_no}\nतारीख: ${r.donated_on}\nनाम: ${r.donor_name}\nराशि: ${rs(r.amount)} (${r.method})\nसहयोग के लिए धन्यवाद 🙏`;
+  window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(msg), '_blank');
+}
+function draw() {
+  const q = $('q').value.toLowerCase();
+  $('dl').textContent = ''; $('el').textContent = '';
+  for (const r of dons.filter(r => r.donor_name.toLowerCase().includes(q)))
+    row($('dl'), `#${r.receipt_no} ${r.donor_name} — ${rs(r.amount)} ${r.method}, ${r.donated_on}`, r.cancelled,
+      [['रसीद भेजें', () => receipt(r)], ['Cancel', () => cancel('donations', 'receipt_no', r.receipt_no)]]);
+  for (const r of exps)
+    row($('el'), `${r.item} — ${rs(r.amount)}, ${r.spent_on}`, r.cancelled,
+      [['Cancel', () => cancel('expenses', 'id', r.id)]]);
+}
+function save(formId, table) {
+  $(formId).onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, b = f.querySelector('button');
+    b.disabled = true;
+    const { error } = await db.from(table).insert(Object.fromEntries(new FormData(f)));
+    b.disabled = false;
+    if (error) return alert('Save नहीं हुआ: ' + error.message);
+    f.reset(); load();
+  };
+}
+save('don', 'donations'); save('exp', 'expenses');
+$('q').oninput = draw;
+async function show() {
+  const { data } = await db.auth.getSession();
+  if (!data.session) return;
+  const { data: ok, error } = await db.rpc('is_admin');
+  if (error || !ok) { await db.auth.signOut(); return alert('यह account admin नहीं है'); }
+  $('login').hidden = true; $('app').hidden = false; load();
+}
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
+  if (error) return alert('Login नहीं हुआ: ' + error.message);
+  show();
+};
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+$('backup').onclick = async () => {
+  await load();
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const rows = [['Type','No','Name/Item','Phone','Amount','Method','Date','Cancelled'],
+    ...dons.map(r => ['Chanda', r.receipt_no, r.donor_name, r.phone, r.amount, r.method, r.donated_on, r.cancelled]),
+    ...exps.map(r => ['Kharch', r.id, r.item, '', r.amount, '', r.spent_on, r.cancelled])];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = 'chanda-backup-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+};
+show();
+</script>
+</body>
+</html>
