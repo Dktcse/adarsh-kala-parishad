@@ -28,6 +28,7 @@ button{background:#f6c338;font-weight:700;border:0}
 </form>
 <div id="app" hidden>
 <div class="box sum"><div>कुल चंदा<b id="tc">…</b></div><div>कुल खर्च<b id="tk">…</b></div><div>बचा<b id="tb">…</b></div></div>
+<div class="box"><h3>Pending form</h3><div id="pl"></div></div>
 <form id="don" class="box"><h3>नया चंदा</h3>
 <input name="donor_name" placeholder="नाम" required>
 <input name="phone" type="tel" placeholder="Mobile (optional)">
@@ -71,7 +72,24 @@ async function load() {
     $('tk').textContent = rs(s.total_kharch);
     $('tb').textContent = rs(s.total_chanda - s.total_kharch);
     draw();
+    await pending();
   } catch (e) { alert('Data load नहीं हुआ: ' + e.message); }
+}
+async function pending() {
+  const { data, error } = await db.from('form_entries').select('*').eq('status', 'pending').order('id', { ascending: false });
+  if (error) throw error;
+  $('pl').textContent = data.length ? '' : 'कोई pending entry नहीं';
+  for (const r of data) {
+    const text = Object.entries(r.data).map(([k, v]) => k + ': ' + v).join('\n');
+    row($('pl'), text, false, [['Approve', () => decide(r.id, true)], ['Reject', () => decide(r.id, false)]]);
+    $('pl').lastChild.firstChild.style.whiteSpace = 'pre-line';
+  }
+}
+async function decide(id, ok) {
+  if (!confirm(ok ? 'UTR / पैसा मिला लिया? Approve करें?' : 'Reject करें?')) return;
+  const { error } = await db.rpc('set_entry', { p_id: id, p_ok: ok });
+  if (error) alert(error.message);
+  load();
 }
 function row(list, text, off, buttons) {
   const d = document.createElement('div');
