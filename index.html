@@ -202,7 +202,11 @@ function el(t,x,p){var e=document.createElement(t);if(x)e.textContent=x;p.append
 var m=document.getElementById('mem');
 get('public_members?select=*&order=id').then(function(a){a.forEach(function(r){var d=el('div','',m);el('img','',d).src=r.photo;el('b',r.name,d);el('span',r.mobile,d);if(r.tag)el('em',r.tag,d);});}).catch(function(){el('p','सदस्य सूची अभी उपलब्ध नहीं है।',m);});
 get('gallery_photos?select=*&order=id').then(function(a){a.forEach(function(r){window.addPhoto(r.photo);});}).catch(function(){});
-get('videos?select=*&order=id').then(function(a){if(!a.length)return;document.getElementById('videos').hidden=false;a.forEach(function(r){var f=el('iframe','',document.getElementById('vids'));f.src='https://www.youtube.com/embed/'+r.youtube_id;f.title='वीडियो';f.loading='lazy';f.allowFullscreen=true;if(r.short)f.className='short';});}).catch(function(){});
+get('videos?select=*&order=id').then(function(a){if(!a.length)return;document.getElementById('videos').hidden=false;a.forEach(function(r){var u=r.youtube_id,v=document.getElementById('vids'),ig=u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/),web=u.indexOf('https://')===0;
+var f=el('iframe','',v);f.title='वीडियो';f.loading='lazy';f.allowFullscreen=true;
+f.src=ig?'https://www.instagram.com/'+(ig[1]==='reels'?'reel':ig[1])+'/'+ig[2]+'/embed':web?'https://www.facebook.com/plugins/video.php?show_text=false&href='+encodeURIComponent(u):'https://www.youtube.com/embed/'+u;
+if(r.short||ig)f.className='short';
+if(web){var l=el('a','वीडियो न चले तो यहाँ देखें ↗',v);l.href=u;l.target='_blank';l.rel='noopener';}});}).catch(function(){});
 })();
 </script>
 </body>
