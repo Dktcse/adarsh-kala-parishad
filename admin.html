@@ -60,6 +60,9 @@ button{background:#f6c338;font-weight:700;border:0}
 <canvas id="cv" width="1536" height="1024" style="width:100%;border-radius:10px" hidden></canvas>
 <button type="button" id="dl2" hidden>Card Download करें</button>
 <button id="backup">Backup download (Excel)</button>
+<div class="box"><h3>पूरा Backup / Restore</h3><button type="button" id="jb">पूरा Backup (JSON) download</button>
+<label>Restore: backup file चुनें <input id="jr" type="file" accept=".json,application/json"></label></div>
+<div class="box"><h3>Activity Log</h3><button type="button" id="logbtn">पिछले 50 बदलाव देखें</button><div id="log"></div></div>
 <button id="out">Logout</button>
 </div>
 </main>
@@ -163,7 +166,7 @@ async function square(file) {
   const p = await loadPhoto(file), s = Math.min(p.width, p.height);
   const c = document.createElement('canvas'); c.width = c.height = 400;
   c.getContext('2d').drawImage(p, (p.width - s) / 2, (p.height - s) / 2, s, s, 0, 0, 400, 400);
-  return c.toDataURL('image/jpeg', 0.82);
+  return c.toDataURL('image/webp', 0.8);
 }
 $('newcard').onclick = () => openCard();
 $('card').onsubmit = async e => {
@@ -233,7 +236,7 @@ $('gf').onsubmit = async e => {
       const p = await loadPhoto(file), k = Math.min(1, 1100 / Math.max(p.width, p.height));
       const c = document.createElement('canvas'); c.width = p.width * k; c.height = p.height * k;
       c.getContext('2d').drawImage(p, 0, 0, c.width, c.height);
-      const { error } = await db.from('gallery_photos').insert({ photo: c.toDataURL('image/jpeg', 0.75) });
+      const { error } = await db.from('gallery_photos').insert({ photo: c.toDataURL('image/webp', 0.75) });
       if (error) { alert('Save नहीं हुआ: ' + error.message); break; }
     } catch (err) { alert(err.message || file.name + ' नहीं खुली'); }
   }
@@ -320,6 +323,47 @@ $('backup').onclick = async () => {
   add('खर्च', [['नं', 'किस पर', 'रकम', 'तारीख', 'स्थिति'], ...exps.map(r => [r.id, r.item, Number(r.amount), r.spent_on, r.cancelled ? 'Cancel' : 'सही'])]);
   XLSX.writeFile(wb, 'chanda-hisab-' + new Date().toISOString().slice(0, 10) + '.xlsx');
 };
+const TABLES = { donations: 'receipt_no', expenses: 'id', form_entries: 'id', members: 'id', public_members: 'id', videos: 'id', gallery_photos: 'id' };
+$('jb').onclick = async () => {
+  try {
+    const out = {};
+    for (const [t, k] of Object.entries(TABLES)) out[t] = await all(t, k);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = 'full-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+  } catch (e) { alert('Backup नहीं बना: ' + e.message); }
+};
+$('jr').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file || !confirm('Backup में मौजूद पर अभी गायब records वापस जुड़ेंगे (delete किए हुए भी)। आगे बढ़ें?')) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.donations) throw new Error('यह सही backup file नहीं है');
+    const { error } = await db.rpc('restore_backup', { p: data });
+    if (error) throw error;
+    alert('Restore हो गया'); load();
+  } catch (err) { alert('Restore नहीं हुआ: ' + err.message); }
+  e.target.value = '';
+};
+$('logbtn').onclick = async () => {
+  const { data, error } = await db.from('activity_log').select('*').order('id', { ascending: false }).limit(50);
+  $('log').textContent = error ? 'Supabase में phase1.sql Run करें' : '';
+  const words = { INSERT: 'जोड़ा', UPDATE: 'बदला', DELETE: 'मिटाया' };
+  for (const r of data || []) row($('log'), `${new Date(r.at).toLocaleString('en-IN')} | ${r.who} | ${words[r.action]} | ${r.tbl} | ${r.info || ''}`, false, []);
+};
+document.addEventListener('submit', e => {
+  const f = e.target;
+  for (const el of f.querySelectorAll('input[type=tel]')) {
+    const v = el.value.replace(/[\s-]/g, '').replace(/^(\+91|91(?=\d{10}$)|0)/, '');
+    if (v && !/^[6-9]\d{9}$/.test(v)) { e.preventDefault(); e.stopImmediatePropagation(); alert('सही 10 अंकों का mobile number डालें'); return el.focus(); }
+    el.value = v;
+  }
+  for (const el of f.querySelectorAll('input[required]:not([type=file]):not([type=password])'))
+    if (!el.value.trim()) { e.preventDefault(); e.stopImmediatePropagation(); alert((el.placeholder || 'यह खाना') + ' भरें'); return el.focus(); }
+  for (const el of f.querySelectorAll('input[type=file]'))
+    for (const x of el.files) if (x.size > 15 * 1024 * 1024) { e.preventDefault(); e.stopImmediatePropagation(); return alert('Photo 15 MB से छोटी रखें'); }
+}, true);
 show();
 </script>
 </body>
