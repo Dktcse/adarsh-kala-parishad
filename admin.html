@@ -17,6 +17,13 @@ button{background:#f6c338;font-weight:700;border:0}
 .off{opacity:.5;text-decoration:line-through}
 [hidden]{display:none}
 body{font-size:19px}input,select,button{min-height:54px;font-size:19px!important}.row button{min-height:46px;padding:10px 16px}
+:root{--g:#d4a017;--m:#7a0f14;--i:#fff8e7;--t:#3a1f14}
+body{background:var(--i)!important;color:var(--t)}
+h1,h2,h3{color:var(--m)}
+h2{text-shadow:0 1px 0 #f6c338}h2::after{content:"❖";display:block;font-size:16px;color:var(--g);text-align:center}
+button{background:var(--m)!important;color:#ffe9a8!important;border:2px solid var(--g)!important}
+header{border-bottom:4px double var(--g)}.box{border:2px solid var(--g)}#pa{display:none}
+@media print{@page{size:A4;margin:0}body{margin:0}body>*{display:none!important}body>#pa{display:block!important;height:296mm;width:auto;margin:0 auto}}
 </style>
 </head>
 <body>
@@ -28,7 +35,7 @@ body{font-size:19px}input,select,button{min-height:54px;font-size:19px!important
 <button>Login</button>
 </form>
 <div id="app" hidden>
-<form id="st" class="box"><h3>Website बदलें / Live दर्शन</h3><input name="title" placeholder="मुख्य शीर्षक (खाली = पुराना)"><input name="text" placeholder="मुख्य text"><input name="live" placeholder="YouTube Live link"><label>Logo <input name="logo" type="file" accept="image/*"></label><label>Banner photo <input name="banner" type="file" accept="image/*"></label><button>Save</button><button type="button" id="streset">सब पहले जैसा करें</button></form>
+<form id="st" class="box"><h3>Website बदलें / Live दर्शन</h3><input name="title" placeholder="मुख्य शीर्षक (खाली = पुराना)"><input name="text" placeholder="मुख्य text"><label>Logo <input name="logo" type="file" accept="image/*"></label><label>Banner photo <input name="banner" type="file" accept="image/*"></label><button>Save</button><button type="button" id="streset">सब पहले जैसा करें</button></form>
 <div class="box sum"><div>कुल चंदा<b id="tc">…</b></div><div>कुल खर्च<b id="tk">…</b></div><div>बचा<b id="tb">…</b></div></div>
 <form id="pm" class="box"><h3>Add Member (website पर दिखेगा)</h3>
 <input name="name" placeholder="नाम" required maxlength="40"><input name="mobile" type="tel" placeholder="Number" required maxlength="15">
@@ -63,12 +70,12 @@ body{font-size:19px}input,select,button{min-height:54px;font-size:19px!important
 <button>Generate Card</button></form>
 <canvas id="cv" width="1536" height="1024" style="width:100%;border-radius:10px" hidden></canvas>
 <button type="button" id="dl2" hidden>Card Download करें</button>
+<div class="box"><h3>निमंत्रण कार्ड</h3><input id="in" placeholder="नाम" maxlength="40"><label>दिनांक <input id="id" type="date"></label><canvas id="iv" style="width:100%"></canvas><button type="button" id="ip">Print Invitation</button></div>
 <button id="backup">Backup download (Excel)</button>
 <div class="box"><h3>पूरा Backup / Restore</h3><button type="button" id="jb">पूरा Backup (JSON) download</button>
 <label>Restore: backup file चुनें <input id="jr" type="file" accept=".json,application/json"></label></div>
 <div class="box"><h3>Activity Log</h3><button type="button" id="logbtn">पिछले 50 बदलाव देखें</button><div id="log"></div></div>
 <button type="button" id="pdf">PDF रिपोर्ट</button>
-<div class="box"><h3>Login history</h3><div id="lh"></div></div>
 <button type="button" id="pw">Password बदलें</button>
 <button id="out">Logout</button>
 </div>
@@ -106,9 +113,6 @@ async function load() {
     await members();
     await site();
     await more();
-    const h = await db.from('login_log').select('*').order('id', { ascending: false }).limit(20);
-    $('lh').textContent = h.error ? 'Supabase में phase3.sql Run करें' : (h.data || []).map(r => new Date(r.at).toLocaleString('en-IN') + ' — ' + r.email).join('\n');
-    $('lh').style.whiteSpace = 'pre-line';
     await gallery();
   } catch (e) { alert('Data load नहीं हुआ: ' + e.message); }
 }
@@ -182,11 +186,12 @@ async function square(file) {
 $('newcard').onclick = () => openCard();
 $('card').onsubmit = async e => {
   e.preventDefault();
+  if (!e.target.elements.pic.cropped) return alert('पहले Photo crop करके Confirm करें');
   const f = e.target, b = f.querySelector('button');
   b.disabled = true;
   try {
     const v = Object.fromEntries(new FormData(f));
-    const c = { name: v.name, so: v.so, mobile: v.mobile, tag: v.tag, photo: await square(v.pic) };
+    const c = { name: v.name, so: v.so, mobile: v.mobile, tag: v.tag, photo: await f.elements.pic.cropped };
     const { error } = await db.from('members').insert(c);
     if (error) alert('Card save नहीं हुआ: ' + error.message);
     f.hidden = true;
@@ -210,11 +215,12 @@ async function site() {
 }
 $('pm').onsubmit = async e => {
   e.preventDefault();
+  if (!e.target.elements.pic.cropped) return alert('पहले Photo crop करके Confirm करें');
   const f = e.target, b = f.querySelector('button');
   b.disabled = true;
   try {
     const v = Object.fromEntries(new FormData(f));
-    const { error } = await db.from('public_members').insert({ name: v.name, mobile: v.mobile, tag: v.tag, photo: await square(v.pic) });
+    const { error } = await db.from('public_members').insert({ name: v.name, mobile: v.mobile, tag: v.tag, photo: f.elements.pic.cropped });
     if (error) alert('Save नहीं हुआ: ' + error.message); else { f.reset(); await site(); }
   } catch (err) { alert(err.message || 'Photo नहीं खुली'); }
   b.disabled = false;
@@ -301,7 +307,7 @@ $('st').onsubmit = async e => {
   e.preventDefault();
   const f = e.target, rows = [];
   try {
-    for (const k of ['title', 'text', 'live']) if (f.elements[k].value.trim()) rows.push({ key: k, value: f.elements[k].value.trim() });
+    for (const k of ['title', 'text']) if (f.elements[k].value.trim()) rows.push({ key: k, value: f.elements[k].value.trim() });
     for (const [k, max] of [['logo', 300], ['banner', 1400]]) {
       const file = f.elements[k].files[0];
       if (!file) continue;
@@ -383,7 +389,6 @@ async function show() {
   if (!data.session) return;
   const { data: ok, error } = await db.rpc('is_admin');
   if (error || !ok) { await db.auth.signOut(); return alert('यह account admin नहीं है'); }
-  if (!sessionStorage.getItem('logged')) { sessionStorage.setItem('logged', '1'); await db.from('login_log').insert({ email: data.session.user?.email }); }
   $('login').hidden = true; $('app').hidden = false; load();
 }
 $('login').onsubmit = async e => {
@@ -443,6 +448,15 @@ document.addEventListener('submit', e => {
     for (const x of el.files) if (x.size > 15 * 1024 * 1024) { e.preventDefault(); e.stopImmediatePropagation(); return alert('Photo 15 MB से छोटी रखें'); }
 }, true);
 show();
+</script>
+<img id="pa" alt="">
+<script src="invite.js"></script><script src="crop.js"></script>
+<script>
+setupCrop(document.getElementById('pm').elements.pic);setupCrop(document.getElementById('card').elements.pic);
+(function(){var $=function(i){return document.getElementById(i)},c=$('iv'),q=0;
+function up(){var n=++q,t=document.createElement('canvas');drawInvite(t,$('in').value.trim(),$('id').value).then(function(){if(n!==q)return;c.width=1024;c.height=1536;c.getContext('2d').drawImage(t,0,0);$('pa').src=c.toDataURL('image/jpeg',.95)})}
+$('in').oninput=$('id').oninput=up;up();
+$('ip').onclick=function(){if(!$('in').value.trim()||!$('id').value)return alert('नाम और दिनांक भरें');window.print()}})();
 </script>
 </body>
 </html>
