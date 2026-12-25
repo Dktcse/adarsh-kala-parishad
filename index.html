@@ -209,12 +209,12 @@ if(r.short||ig)f.className='short';
 if(web){var l=el('a','वीडियो न चले तो यहाँ देखें ↗',v);l.href=u;l.target='_blank';l.rel='noopener';}});}).catch(function(){});
 })();
 </script>
+<div id="vbox" style="position:fixed;left:12px;bottom:66px;z-index:998;width:min(300px,80vw)"></div>
 <button id="vandana" style="position:fixed;left:12px;bottom:12px;z-index:998;border:2px solid #8b1e12;border-radius:30px;background:#f6c338;color:#5a1e0c;padding:11px 16px;font-weight:700">🔊 वंदना सुनें</button>
 <script>
-(function(){var b=document.getElementById('vandana'),on=false,t='या कुन्देन्दुतुषारहारधवला, या शुभ्रवस्त्रावृता। या वीणावरदण्डमण्डितकरा, या श्वेतपद्मासना। या ब्रह्माच्युतशंकरप्रभृतिभिर्देवैः सदा वन्दिता। सा मां पातु सरस्वती भगवती निःशेषजाड्यापहा।';
-function stop(){on=false;b.textContent='🔊 वंदना सुनें';}
-b.onclick=function(){if(!window.speechSynthesis)return alert('इस browser में आवाज़ नहीं चलती। Chrome में खोलें।');speechSynthesis.cancel();if(on)return stop();
-var u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=0.75;u.onend=u.onerror=stop;on=true;b.textContent='⏹ रोकें';speechSynthesis.speak(u);};})();
+(function(){var b=document.getElementById('vandana'),x=document.getElementById('vbox');
+b.onclick=function(){if(x.firstChild){x.textContent='';b.textContent='🔊 वंदना सुनें';return;}
+var f=document.createElement('iframe');f.src='https://www.youtube.com/embed/log_B4nMkH0?autoplay=1&playsinline=1';f.title='सरस्वती स्तोत्र';f.allow='autoplay; encrypted-media';f.style.cssText='width:100%;height:200px;border:3px solid #f6c338;border-radius:12px;background:#000';x.appendChild(f);b.textContent='⏹ रोकें';};})();
 </script>
 </body>
 </html>
