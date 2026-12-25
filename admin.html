@@ -16,6 +16,7 @@ button{background:#f6c338;font-weight:700;border:0}
 .row{border-bottom:1px solid #f0dfbd;padding:9px 0}.row button{width:auto;padding:7px 12px;margin:4px 6px 0 0;font-size:13px}
 .off{opacity:.5;text-decoration:line-through}
 [hidden]{display:none}
+body{font-size:19px}input,select,button{min-height:54px;font-size:19px!important}.row button{min-height:46px;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -27,12 +28,13 @@ button{background:#f6c338;font-weight:700;border:0}
 <button>Login</button>
 </form>
 <div id="app" hidden>
+<form id="st" class="box"><h3>Website बदलें / Live दर्शन</h3><input name="title" placeholder="मुख्य शीर्षक (खाली = पुराना)"><input name="text" placeholder="मुख्य text"><input name="live" placeholder="YouTube Live link"><label>Logo <input name="logo" type="file" accept="image/*"></label><label>Banner photo <input name="banner" type="file" accept="image/*"></label><button>Save</button><button type="button" id="streset">सब पहले जैसा करें</button></form>
 <div class="box sum"><div>कुल चंदा<b id="tc">…</b></div><div>कुल खर्च<b id="tk">…</b></div><div>बचा<b id="tb">…</b></div></div>
 <form id="pm" class="box"><h3>Add Member (website पर दिखेगा)</h3>
 <input name="name" placeholder="नाम" required maxlength="40"><input name="mobile" type="tel" placeholder="Number" required maxlength="15">
 <input name="tag" placeholder="Members tag (optional)" maxlength="30"><label>Photo <input name="pic" type="file" accept="image/*" required></label>
 <button>Add Member</button><div id="pml"></div></form>
-<form id="gf" class="box"><h3>Gallery में Photo जोड़ें</h3><input name="pic" type="file" accept="image/*" multiple required><button>Upload करें</button><div id="gl"></div></form>
+<form id="gf" class="box"><h3>Gallery में Photo जोड़ें</h3><input name="year" type="number" min="2000" max="2100" placeholder="साल (जैसे 2027)"><input name="pic" type="file" accept="image/*" multiple required><button>Upload करें</button><div id="gl"></div></form>
 <form id="vf" class="box"><h3>Video जोड़ें</h3><input name="link" placeholder="YouTube / Facebook / Instagram link" required><button>Add Video</button><div id="vl"></div></form>
 <div class="box"><h3>Pending form</h3><div id="pl"></div></div>
 <form id="po" class="box"><h3>सूचना / कार्यक्रम / परिणाम / प्रायोजक</h3><select name="kind"><option>सूचना</option><option>कार्यक्रम</option><option>परिणाम</option><option>प्रायोजक</option></select><input name="title" placeholder="शीर्षक" required maxlength="80"><input name="on_date" type="date"><input name="details" placeholder="विवरण (optional)" maxlength="300"><button>Publish</button><div id="pol"></div></form>
@@ -65,6 +67,8 @@ button{background:#f6c338;font-weight:700;border:0}
 <div class="box"><h3>पूरा Backup / Restore</h3><button type="button" id="jb">पूरा Backup (JSON) download</button>
 <label>Restore: backup file चुनें <input id="jr" type="file" accept=".json,application/json"></label></div>
 <div class="box"><h3>Activity Log</h3><button type="button" id="logbtn">पिछले 50 बदलाव देखें</button><div id="log"></div></div>
+<button type="button" id="pdf">PDF रिपोर्ट</button>
+<div class="box"><h3>Login history</h3><div id="lh"></div></div>
 <button type="button" id="pw">Password बदलें</button>
 <button id="out">Logout</button>
 </div>
@@ -102,6 +106,9 @@ async function load() {
     await members();
     await site();
     await more();
+    const h = await db.from('login_log').select('*').order('id', { ascending: false }).limit(20);
+    $('lh').textContent = h.error ? 'Supabase में phase3.sql Run करें' : (h.data || []).map(r => new Date(r.at).toLocaleString('en-IN') + ' — ' + r.email).join('\n');
+    $('lh').style.whiteSpace = 'pre-line';
     await gallery();
   } catch (e) { alert('Data load नहीं हुआ: ' + e.message); }
 }
@@ -197,7 +204,7 @@ async function site() {
   for (const [table, box, label] of [['public_members', 'pml', r => `${r.name} — ${r.mobile} ${r.tag || ''}`], ['videos', 'vl', r => r.youtube_id.startsWith('https://') ? r.youtube_id : 'youtu.be/' + r.youtube_id]]) {
     const { data, error } = await db.from(table).select('*').order('id');
     $(box).textContent = error ? 'Supabase वाला नया code Run करें' : '';
-    for (const r of data || []) row($(box), label(r), false, [['Delete', () => remove(table, 'id', r.id)]]);
+    for (const r of data || []) row($(box), label(r), false, [...(table === 'public_members' ? [['बदलें', () => edit(table, 'id', r, { name: 'नाम', mobile: 'Number', tag: 'Tag' })]] : []), ['Delete', () => remove(table, 'id', r.id)]]);
     for (const b of $(box).querySelectorAll('button')) b.type = 'button';
   }
 }
@@ -240,7 +247,7 @@ $('gf').onsubmit = async e => {
       const p = await loadPhoto(file), k = Math.min(1, 1100 / Math.max(p.width, p.height));
       const c = document.createElement('canvas'); c.width = p.width * k; c.height = p.height * k;
       c.getContext('2d').drawImage(p, 0, 0, c.width, c.height);
-      const { error } = await db.from('gallery_photos').insert({ photo: c.toDataURL('image/webp', 0.75) });
+      const { error } = await db.from('gallery_photos').insert({ photo: c.toDataURL('image/webp', 0.75), year: Number(f.elements.year.value) || null });
       if (error) { alert('Save नहीं हुआ: ' + error.message); break; }
     } catch (err) { alert(err.message || file.name + ' नहीं खुली'); }
   }
@@ -278,6 +285,51 @@ $('pw').onclick = async () => {
   const { error } = await db.auth.updateUser({ password: p });
   alert(error ? error.message : 'Password बदल गया');
 };
+async function edit(table, key, r, fields) {
+  const v = {};
+  for (const [k, label] of Object.entries(fields)) {
+    const n = prompt(label, r[k] ?? '');
+    if (n === null) return;
+    v[k] = n.trim();
+    if (!v[k] && k !== 'tag' && k !== 'phone') return alert(label + ' खाली नहीं हो सकता');
+  }
+  const { error } = await db.from(table).update(v).eq(key, r[key]);
+  if (error) alert(error.message);
+  load();
+}
+$('st').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, rows = [];
+  try {
+    for (const k of ['title', 'text', 'live']) if (f.elements[k].value.trim()) rows.push({ key: k, value: f.elements[k].value.trim() });
+    for (const [k, max] of [['logo', 300], ['banner', 1400]]) {
+      const file = f.elements[k].files[0];
+      if (!file) continue;
+      const p = await loadPhoto(file), z = Math.min(1, max / p.width), c = document.createElement('canvas');
+      c.width = p.width * z; c.height = p.height * z; c.getContext('2d').drawImage(p, 0, 0, c.width, c.height);
+      rows.push({ key: k, value: c.toDataURL('image/webp', 0.8) });
+    }
+    const { error } = await db.from('settings').upsert(rows);
+    alert(error ? error.message : 'Save हो गया'); if (!error) f.reset();
+  } catch (err) { alert(err.message); }
+};
+$('streset').onclick = async () => {
+  if (!confirm('Title, text, logo, banner और Live link पहले जैसा करें?')) return;
+  const { error } = await db.from('settings').delete().neq('key', '');
+  alert(error ? error.message : 'हो गया');
+};
+$('pdf').onclick = () => {
+  const w = window.open('', '_blank');
+  if (!w) return alert('Popup allow करें');
+  const d = w.document;
+  d.write('<meta charset="utf-8"><title>Hisab</title><style>body{font-family:sans-serif}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:5px}</style><h2>आदर्श कला परिषद् — चंदा हिसाब</h2>');
+  const table = (title, rows) => { const h = d.createElement('h3'); h.textContent = title; const t = d.createElement('table'); for (const r of rows) { const tr = t.insertRow(); for (const v of r) tr.insertCell().textContent = v ?? ''; } d.body.append(h, t); };
+  const ok = dons.filter(r => !r.cancelled), ex = exps.filter(r => !r.cancelled), sum = a => a.reduce((n, r) => n + Number(r.amount), 0);
+  table('चंदा: ' + rs(sum(ok)), [['रसीद', 'नाम', 'रकम', 'तरीका', 'तारीख'], ...ok.map(r => [r.receipt_no, r.donor_name, r.amount, r.method, r.donated_on])]);
+  table('खर्च: ' + rs(sum(ex)), [['किस पर', 'रकम', 'तारीख'], ...ex.map(r => [r.item, r.amount, r.spent_on])]);
+  table('बचत', [[rs(sum(ok) - sum(ex))]]);
+  d.close(); setTimeout(() => w.print(), 500);
+};
 function row(list, text, off, buttons) {
   const d = document.createElement('div');
   d.className = 'row';
@@ -308,10 +360,10 @@ function draw() {
   $('dl').textContent = ''; $('el').textContent = '';
   for (const r of dons.filter(r => r.donor_name.toLowerCase().includes(q)))
     row($('dl'), `#${r.receipt_no} ${r.donor_name} — ${rs(r.amount)} ${r.method}, ${r.donated_on}`, r.cancelled,
-      r.cancelled ? [['Delete', () => remove('donations', 'receipt_no', r.receipt_no)]] : [['रसीद भेजें', () => receipt(r)], ['Cancel', () => cancel('donations', 'receipt_no', r.receipt_no)], ['Delete', () => remove('donations', 'receipt_no', r.receipt_no)]]);
+      r.cancelled ? [['Delete', () => remove('donations', 'receipt_no', r.receipt_no)]] : [['बदलें', () => edit('donations', 'receipt_no', r, { donor_name: 'नाम', phone: 'Mobile', amount: 'रकम' })], ['रसीद भेजें', () => receipt(r)], ['Cancel', () => cancel('donations', 'receipt_no', r.receipt_no)], ['Delete', () => remove('donations', 'receipt_no', r.receipt_no)]]);
   for (const r of exps)
     row($('el'), `${r.item} — ${rs(r.amount)}, ${r.spent_on}`, r.cancelled,
-      r.cancelled ? [['Delete', () => remove('expenses', 'id', r.id)]] : [['Cancel', () => cancel('expenses', 'id', r.id)]]);
+      r.cancelled ? [['Delete', () => remove('expenses', 'id', r.id)]] : [['बदलें', () => edit('expenses', 'id', r, { item: 'किस पर', amount: 'रकम' })], ['Cancel', () => cancel('expenses', 'id', r.id)]]);
 }
 function save(formId, table) {
   $(formId).onsubmit = async e => {
@@ -331,6 +383,7 @@ async function show() {
   if (!data.session) return;
   const { data: ok, error } = await db.rpc('is_admin');
   if (error || !ok) { await db.auth.signOut(); return alert('यह account admin नहीं है'); }
+  if (!sessionStorage.getItem('logged')) { sessionStorage.setItem('logged', '1'); await db.from('login_log').insert({ email: data.session.user?.email }); }
   $('login').hidden = true; $('app').hidden = false; load();
 }
 $('login').onsubmit = async e => {

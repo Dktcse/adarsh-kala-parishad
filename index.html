@@ -51,7 +51,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:6px;z-index:9
 main>section{border-bottom:2px solid #f6c33866}.in{opacity:0;transform:translateY(24px)}.in.go{opacity:1;transform:none;transition:.7s}
 #tools{position:fixed;right:10px;bottom:12px;z-index:998;display:grid;gap:8px}#tools button{width:46px;height:46px;border-radius:50%;border:2px solid #8b1e12;background:#f6c338;font-size:20px}
 html.dark{filter:invert(.9) hue-rotate(180deg);background:#fff}html.dark img,html.dark iframe{filter:invert(1) hue-rotate(180deg)}
-#load{position:fixed;inset:0;z-index:2000;background:#fff3cf;display:grid;place-items:center;font-size:28px;font-weight:700;color:#8b1e12;animation:bye .5s 1.2s forwards}@keyframes bye{to{opacity:0;visibility:hidden}}</style></head>
+#load{position:fixed;inset:0;z-index:2000;background:#fff3cf;display:grid;place-items:center;font-size:28px;font-weight:700;color:#8b1e12;animation:bye .5s 1.2s forwards}@keyframes bye{to{opacity:0;visibility:hidden}}</style><style>body{zoom:1.12;overflow-x:hidden}button,.btn,select,input{min-height:52px;font-size:18px!important}#tools button{width:54px;height:54px;font-size:24px!important}
+#yb button{width:auto!important;margin:4px}#yg{display:grid;grid-template-columns:1fr 1fr;gap:8px}#yg img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}#lv iframe{width:100%;aspect-ratio:16/9;border:0}</style></head>
 <body>
   <div class="topline">॥ या देवी सर्वभूतेषु विद्यारूपेण संस्थिता ॥</div>
   <header class="site-header">
@@ -62,7 +63,7 @@ html.dark{filter:invert(.9) hue-rotate(180deg);background:#fff}html.dark img,htm
     <button class="menu-toggle" id="menuToggle" aria-label="मेन्यू खोलें" aria-expanded="false">☰</button>
     <nav id="mainNav">
       <a href="#home">होम</a><a href="#about">परिचय</a><a href="#events">कार्यक्रम</a>
-      <a href="#committee">समिति</a><a href="#gallery">गैलरी</a><a href="#videos">वीडियो</a><a href="#sahyog">सहयोग</a><a href="#contact">संपर्क</a>
+      <a href="#committee">समिति</a><a href="#gallery">गैलरी</a><a href="#videos">वीडियो</a><a href="#admin">Admin Login</a><a href="#sahyog">सहयोग</a><a href="#contact">संपर्क</a>
     <a href="#sahyog">सहयोग फॉर्म</a></nav>
   </header>
 
@@ -155,6 +156,9 @@ setInterval(fit,500);})();
 </script></section>
 <section class="x" id="join"><h2>जुड़ें / सुझाव दें</h2><form id="rq"><select name="kind"><option>स्वयंसेवक</option><option>कार्यक्रम पंजीकरण</option><option>सुझाव</option></select>
 <input name="name" placeholder="नाम" required maxlength="40"><input name="mobile" placeholder="Mobile number" required pattern="[6-9][0-9]{9}" title="10 अंकों का number" maxlength="10"><textarea name="message" placeholder="संदेश" maxlength="300"></textarea><button>भेजें</button></form></section>
+<section class="x" id="live" hidden><h2>🔴 Live दर्शन</h2><div id="lv"></div></section>
+<section class="x" id="years" hidden><h2>साल-वार गैलरी</h2><div id="yb"></div><div id="yg"></div></section>
+<section class="x" id="invite"><h2>निमंत्रण card</h2><input id="iname" placeholder="जिन्हें बुलाना है उनका नाम" maxlength="40"><input id="iday" type="date"><button id="imk">Card बनाएँ</button><canvas id="ic" width="900" height="1100" style="width:100%" hidden></canvas><button id="idl" hidden>Download करें</button></section>
 <section class="contact section" id="contact">
       <div class="section-heading"><span>हमसे जुड़ें</span><h2>संपर्क एवं लोकेशन</h2><i></i></div>
       <div class="contact-grid">
@@ -244,6 +248,27 @@ $('q').oninput=function(){var v=this.value.trim().toLowerCase(),h=$('hits');h.te
 document.querySelectorAll('#mem>div,#posts>.card,main h2,main h3').forEach(function(x){var t=x.innerText||x.textContent;if(n<8&&t.toLowerCase().indexOf(v)>-1){n++;el('div',t,h,'card').onclick=function(){x.scrollIntoView({behavior:'smooth',block:'center'})}}});
 if(!n)el('p','कुछ नहीं मिला। सदस्य का नाम या "कार्यक्रम" लिखकर देखें।',h)};
 $('rq').onsubmit=function(e){e.preventDefault();var f=e.target,b=f.querySelector('button');b.disabled=true;fetch(U+'requests',{method:'POST',headers:H,body:JSON.stringify(Object.fromEntries(new FormData(f)))}).then(function(r){alert(r.ok?'धन्यवाद! आपका संदेश मिल गया।':'नहीं भेज पाए, बाद में कोशिश करें।');if(r.ok)f.reset()}).catch(function(){alert('Internet जाँचें')}).then(function(){b.disabled=false})};
+})();
+</script>
+<script>
+(function(){var U="https://vniredesyrezmslunpxh.supabase.co/rest/v1/",H={apikey:"sb_publishable_12s2yLpobrkaIyJzMg4_TA_BkdXVB4N"},$=function(i){return document.getElementById(i)};
+function get(q){return fetch(U+q,{headers:H}).then(function(r){return r.ok?r.json():[]})}
+get('settings?select=*').then(function(a){var v={};a.forEach(function(r){v[r.key]=r.value});var h=document.querySelector('.hero');
+if(v.logo)document.querySelectorAll('.brand img').forEach(function(i){i.src=v.logo});
+if(h&&v.banner){h.style.background='linear-gradient(#0007,#0007),url('+v.banner+') center/cover'}
+if(h&&v.title&&h.querySelector('h1'))h.querySelector('h1').textContent=v.title;
+if(h&&v.text&&h.querySelector('.hero-content p:last-of-type'))h.querySelector('.hero-content p:last-of-type').textContent=v.text;
+var m=(v.live||'').match(/(?:youtu\.be\/|[?&]v=|live\/|embed\/)([\w-]{11})/);if(m){var f=document.createElement('iframe');f.src='https://www.youtube.com/embed/'+m[1];f.title='Live दर्शन';f.allowFullscreen=true;$('lv').appendChild(f);$('live').hidden=false}});
+get('gallery_photos?select=*&year=not.is.null&order=year.desc,id.desc').then(function(a){if(!a.length)return;$('years').hidden=false;var ys=[];a.forEach(function(r){if(ys.indexOf(r.year)<0)ys.push(r.year)});
+function show(y){$('yg').textContent='';a.forEach(function(r){if(r.year!==y)return;var i=document.createElement('img');i.src=r.photo;i.alt='पूजा '+y;i.onclick=function(){$('lightboxImage').src=r.photo;$('lightbox').classList.add('open')};$('yg').appendChild(i)})}
+ys.forEach(function(y){var b=document.createElement('button');b.textContent=y;b.onclick=function(){show(y)};$('yb').appendChild(b)});show(ys[0])});
+$('imk').onclick=function(){var n=$('iname').value.trim();if(!n)return alert('नाम लिखें');var c=$('ic'),x=c.getContext('2d');
+x.fillStyle='#fff3cf';x.fillRect(0,0,900,1100);x.strokeStyle='#d39b16';x.lineWidth=18;x.strokeRect(24,24,852,1052);x.lineWidth=4;x.strokeRect(48,48,804,1004);x.textAlign='center';
+function t(s,y,px,col){x.fillStyle=col||'#7a120c';x.font='bold '+px+'px sans-serif';x.fillText(s,450,y,760)}
+t('🌼 जय माँ शारदे 🌼',160,58);t('सरस्वती पूजा निमंत्रण',270,64,'#c2410c');t('आदरणीय',380,38);t(n,460,60,'#8b1e12');t('आपको सपरिवार सादर आमंत्रित किया जाता है।',560,36);
+var d=$('iday').value;if(d)t('तारीख: '+d.split('-').reverse().join('-'),660,46);t('स्थान: रेहुआ, लखीसराय',750,42);t('निवेदक',900,34);t('आदर्श कला परिषद् सरस्वती पूजा समिति',960,42);
+c.hidden=false;$('idl').hidden=false};
+$('idl').onclick=function(){var a=document.createElement('a');a.href=$('ic').toDataURL('image/png');a.download='nimantran.png';a.click()};
 })();
 </script>
 </body>
